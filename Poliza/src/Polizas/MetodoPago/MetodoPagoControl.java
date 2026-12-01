@@ -1,157 +1,103 @@
-
 package Polizas.MetodoPago;
 
 import java.sql.SQLException;
-import java.util.List;
-import javax.swing.JOptionPane;
-import javax.swing.table.DefaultTableModel;
 
 public class MetodoPagoControl {
-
-    private MetodoPagoVista vista;
-    private MetodoPagoModelo modelo;
+    private final MetodoPagoVista vista;
+    private final MetodoPagoModelo dao;
 
     public MetodoPagoControl(MetodoPagoVista vista) {
-
         this.vista = vista;
-        this.modelo = new MetodoPagoModelo();
-
-        cargarMetodos();
-
+        this.dao = new MetodoPagoModelo();
+        recargar();
+        vista.btnActualizar.addActionListener(e -> recargar());
         vista.btnGuardar.addActionListener(e -> guardar());
         vista.btnModificar.addActionListener(e -> modificar());
         vista.btnEliminar.addActionListener(e -> eliminar());
         vista.btnLimpiar.addActionListener(e -> vista.limpiar());
-
         vista.tabla.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                seleccionarMetodo();
-            }
+            if (!e.getValueIsAdjusting()) seleccionar();
         });
     }
 
-    private void cargarMetodos() {
-
+    private void recargar() {
         try {
-            List<MetodoPago> lista = modelo.listar();
-
-            DefaultTableModel tabla =
-                    (DefaultTableModel) vista.tabla.getModel();
-
-            tabla.setRowCount(0);
-
-            for (MetodoPago metodo : lista) {
-                tabla.addRow(new Object[]{
-                    metodo.getIdMetodoPago(),
-                    metodo.getNombre()
-                });
+            vista.modeloTabla.setRowCount(0);
+            for (MetodoPago m : dao.listar()) {
+                vista.modeloTabla.addRow(new Object[]{m.getIdMetodoPago(), m.getNombre()});
             }
-
         } catch (SQLException e) {
-            vista.mostrarMensaje(
-                    "Error al cargar métodos de pago: " + e.getMessage()
-            );
+            vista.mostrarMensaje("No se pudieron cargar los métodos: " + e.getMessage());
         }
     }
 
-    private void guardar() {
-
+    private String nombreValido() {
         String nombre = vista.getNombre();
-
-        if (nombre.isEmpty()) {
-            vista.mostrarMensaje("Escribe el nombre del método de pago.");
-            return;
+        if (nombre.isEmpty() || nombre.length() > 60) {
+            throw new IllegalArgumentException("Introduce el nombre del método (1 a 60 caracteres).");
         }
+        return nombre;
+    }
 
+    private int idSeleccionado() {
+        int fila = vista.tabla.getSelectedRow();
+        if (fila < 0) throw new IllegalArgumentException("Selecciona un método de pago de la tabla.");
+        return ((Number) vista.modeloTabla.getValueAt(vista.tabla.convertRowIndexToModel(fila), 0)).intValue();
+    }
+
+    private void guardar() {
         try {
-            MetodoPago metodo = new MetodoPago();
-            metodo.setNombre(nombre);
-
-            modelo.insertar(metodo);
-
-            vista.mostrarMensaje("Método de pago registrado correctamente.");
+            String nombre = nombreValido();
+            if (dao.existeNombre(nombre, 0)) {
+                recargar();
+                vista.mostrarMensaje("El método '" + nombre + "' ya existe. Puedes seleccionarlo en la tabla.");
+                return;
+            }
+            dao.insertar(new MetodoPago(0, nombre));
+            recargar();
             vista.limpiar();
-            cargarMetodos();
-
-        } catch (SQLException e) {
-            vista.mostrarMensaje(
-                    "No se pudo registrar el método de pago: " + e.getMessage()
-            );
+            vista.mostrarMensaje("Método registrado.");
+        } catch (SQLException | IllegalArgumentException e) {
+            vista.mostrarMensaje("No se pudo registrar: " + e.getMessage());
         }
     }
 
     private void modificar() {
-
-        int fila = vista.tabla.getSelectedRow();
-
-        if (fila == -1) {
-            vista.mostrarMensaje("Selecciona un método de pago.");
-            return;
-        }
-
-        String nombre = vista.getNombre();
-
-        if (nombre.isEmpty()) {
-            vista.mostrarMensaje("Escribe el nombre del método de pago.");
-            return;
-        }
-
         try {
-            int id = (int) vista.tabla.getValueAt(fila, 0);
-
-            MetodoPago metodo = new MetodoPago(id, nombre);
-
-            modelo.actualizar(metodo);
-
-            vista.mostrarMensaje("Método de pago actualizado correctamente.");
+            int id = idSeleccionado();
+            String nombre = nombreValido();
+            if (dao.existeNombre(nombre, id)) {
+                vista.mostrarMensaje("Ya existe otro método con ese nombre.");
+                return;
+            }
+            dao.actualizar(new MetodoPago(id, nombre));
+            recargar();
             vista.limpiar();
-            cargarMetodos();
-
-        } catch (SQLException e) {
-            vista.mostrarMensaje(
-                    "No se pudo modificar el método de pago: " + e.getMessage()
-            );
+            vista.mostrarMensaje("Método actualizado.");
+        } catch (SQLException | IllegalArgumentException e) {
+            vista.mostrarMensaje("No se pudo modificar: " + e.getMessage());
         }
     }
 
     private void eliminar() {
-
-        int fila = vista.tabla.getSelectedRow();
-
-        if (fila == -1) {
-            vista.mostrarMensaje("Selecciona un método de pago.");
-            return;
-        }
-
-        if (vista.confirmarEliminacion() != JOptionPane.YES_OPTION) {
-            return;
-        }
-
         try {
-            int id = (int) vista.tabla.getValueAt(fila, 0);
-
-            modelo.eliminar(id);
-
-            vista.mostrarMensaje("Método de pago eliminado correctamente.");
+            int id = idSeleccionado();
+            if (!vista.confirmarEliminacion()) return;
+            dao.eliminar(id);
+            recargar();
             vista.limpiar();
-            cargarMetodos();
-
+            vista.mostrarMensaje("Método eliminado.");
         } catch (SQLException e) {
-            vista.mostrarMensaje(
-                    "No se pudo eliminar. Es posible que este método "
-                    + "ya esté asociado a un pago.\n" + e.getMessage()
-            );
+            vista.mostrarMensaje("No se puede eliminar si ya está asociado a pagos. " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            vista.mostrarMensaje(e.getMessage());
         }
     }
 
-    private void seleccionarMetodo() {
-
+    private void seleccionar() {
         int fila = vista.tabla.getSelectedRow();
-
-        if (fila != -1) {
-            String nombre = vista.tabla.getValueAt(fila, 1).toString();
-            vista.txtNombre.setText(nombre);
-        }
+        if (fila < 0) return;
+        int filaModelo = vista.tabla.convertRowIndexToModel(fila);
+        vista.txtNombre.setText(String.valueOf(vista.modeloTabla.getValueAt(filaModelo, 1)));
     }
 }
-

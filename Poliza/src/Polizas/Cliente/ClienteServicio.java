@@ -24,7 +24,7 @@ public class ClienteServicio {
         return dao.actualizar(cliente);
     }
 
-    public boolean darDeBaja(int idCliente) throws SQLException {
+    public boolean eliminar(int idCliente) throws SQLException {
         if (idCliente <= 0) {
             throw new IllegalArgumentException("Debe seleccionar un cliente válido.");
         }

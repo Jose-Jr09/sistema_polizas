@@ -64,7 +64,7 @@ public class ClienteControl {
             int id = seleccionado().getIdCliente();
             Cliente c = vista.leerFormulario();
             c.setIdCliente(id);
-            if (!servicio.actualizar(c)) throw new SQLException("El cliente no existe o está inactivo.");
+            if (!servicio.actualizar(c)) throw new SQLException("El cliente no existe.");
             vista.mostrarMensaje("Cliente actualizado correctamente.");
             vista.limpiarCampos();
             cargarClientes();
@@ -77,13 +77,14 @@ public class ClienteControl {
         try {
             Cliente c = seleccionado();
             int confirmacion = JOptionPane.showConfirmDialog(vista,
-                    "¿Deseas dar de baja a este cliente? Su historial se conservará.",
-                    "Confirmar baja", JOptionPane.YES_NO_OPTION);
+                    "¿Eliminar DEFINITIVAMENTE al cliente? Esta acción no puede deshacerse."
+                  + "\nSi tiene domicilios o pólizas relacionados, MariaDB impedirá el borrado.",
+                    "Confirmar eliminación", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (confirmacion != JOptionPane.YES_OPTION) return;
-            if (!servicio.darDeBaja(c.getIdCliente())) {
-                throw new SQLException("El cliente no existe o ya estaba inactivo.");
+            if (!servicio.eliminar(c.getIdCliente())) {
+                throw new SQLException("No existe ese cliente.");
             }
-            vista.mostrarMensaje("Cliente dado de baja correctamente.");
+            vista.mostrarMensaje("Cliente eliminado físicamente de MariaDB.");
             vista.limpiarCampos();
             cargarClientes();
         } catch (SQLException | IllegalArgumentException | IllegalStateException ex) {
@@ -103,7 +104,11 @@ public class ClienteControl {
     private String mensajeError(Exception ex) {
         if (ex instanceof SQLException) {
             SQLException sql = (SQLException) ex;
-            if ("23000".equals(sql.getSQLState())) {
+            if (sql.getErrorCode() == 1451) {
+                return "No se puede eliminar: el cliente tiene domicilios o pólizas relacionados. "
+                     + "Conserva esos registros o gestiona primero las dependencias.";
+            }
+            if (sql.getErrorCode() == 1062) {
                 return "El número de INE o correo ya está registrado. Comprueba esos campos.";
             }
         }

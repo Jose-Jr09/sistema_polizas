@@ -1,201 +1,125 @@
-
 package Polizas.Agente;
 
+import Polizas.General.OpcionCatalogo;
 import java.sql.SQLException;
 import java.util.List;
-import javax.swing.table.DefaultTableModel;
 
 public class AgenteControl {
-
-    private AgenteVista vista;
-    private AgenteModelo modelo;
+    private final AgenteVista vista;
+    private final AgenteModelo dao;
 
     public AgenteControl(AgenteVista vista) {
         this.vista = vista;
-        this.modelo = new AgenteModelo();
-
-        cargarAgentes();
-
+        this.dao = new AgenteModelo();
+        recargar();
         vista.btnGuardar.addActionListener(e -> guardar());
         vista.btnModificar.addActionListener(e -> modificar());
         vista.btnEliminar.addActionListener(e -> eliminar());
         vista.btnLimpiar.addActionListener(e -> vista.limpiar());
-
+        vista.btnActualizar.addActionListener(e -> recargar());
         vista.tabla.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                seleccionarAgente();
-            }
+            if (!e.getValueIsAdjusting()) seleccionar();
         });
     }
 
-    private void cargarAgentes() {
+    private void recargar() {
         try {
-            List<Agente> lista = modelo.listar();
-
-            DefaultTableModel tabla =
-                (DefaultTableModel) vista.tabla.getModel();
-
-            tabla.setRowCount(0);
-
-            for (Agente a : lista) {
-                tabla.addRow(new Object[]{
-                    a.getIdAgente(),
-                    a.getNombre(),
-                    a.getTelefono(),
-                    a.getCorreo(),
-                    a.getTipoAgente(),
-                    a.getIdDespacho()
-                });
-            }
-
+            int anterior = vista.getIdDespacho();
+            List<OpcionCatalogo> despachos = dao.listarDespachos();
+            vista.cmbDespacho.removeAllItems();
+            for (OpcionCatalogo d : despachos) vista.cmbDespacho.addItem(d);
+            if (anterior > 0) vista.seleccionarDespacho(anterior);
+            if (vista.getIdDespacho() == 0 && vista.cmbDespacho.getItemCount() > 0) vista.cmbDespacho.setSelectedIndex(0);
+            cargarAgentes();
         } catch (SQLException e) {
-            vista.mostrarMensaje("Error al cargar agentes: " + e.getMessage());
+            vista.mostrarMensaje("No fue posible cargar agentes o despachos: " + e.getMessage());
         }
+    }
+
+    private void cargarAgentes() throws SQLException {
+        vista.modeloTabla.setRowCount(0);
+        for (Agente a : dao.listar()) {
+            vista.modeloTabla.addRow(new Object[]{
+                a.getIdAgente(), a.getNombre(), a.getTelefono(), a.getEmail(), a.getIdDespacho(), a.getNombreDespacho()
+            });
+        }
+    }
+
+    private Agente datos() {
+        if (vista.getNombre().isEmpty() || vista.getNombre().length() > 100) {
+            throw new IllegalArgumentException("El nombre del agente es obligatorio (máximo 100 caracteres).");
+        }
+        if (vista.getIdDespacho() <= 0) {
+            throw new IllegalArgumentException("Selecciona un despacho existente. Si lo creaste hace poco, pulsa Recargar catálogos.");
+        }
+        if (vista.getTelefono().length() > 20) throw new IllegalArgumentException("El teléfono no puede superar 20 caracteres.");
+        if (!vista.getCorreo().isEmpty() &&
+            (!vista.getCorreo().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$") || vista.getCorreo().length() > 150)) {
+            throw new IllegalArgumentException("Escribe un correo válido (máximo 150 caracteres).");
+        }
+        Agente a = new Agente();
+        a.setNombre(vista.getNombre());
+        a.setTelefono(vista.getTelefono().isEmpty() ? null : vista.getTelefono());
+        a.setEmail(vista.getCorreo().isEmpty() ? null : vista.getCorreo());
+        a.setIdDespacho(vista.getIdDespacho());
+        return a;
     }
 
     private void guardar() {
-        if (!validarCampos()) {
-            return;
-        }
-
         try {
-            Agente a = obtenerDatos();
-            modelo.insertar(a);
-
-            vista.mostrarMensaje("Agente registrado correctamente.");
-            vista.limpiar();
+            dao.insertar(datos());
             cargarAgentes();
-
-        } catch (SQLException e) {
-            vista.mostrarMensaje("No se pudo guardar: " + e.getMessage());
+            vista.limpiar();
+            vista.mostrarMensaje("Agente de ventas registrado correctamente.");
+        } catch (IllegalArgumentException | SQLException e) {
+            vista.mostrarMensaje("No se pudo guardar el agente: " + e.getMessage());
         }
     }
 
-    private void modificar() {
+    private int seleccionado() {
         int fila = vista.tabla.getSelectedRow();
+        if (fila < 0) throw new IllegalArgumentException("Selecciona un agente de la tabla.");
+        return ((Number) vista.modeloTabla.getValueAt(vista.tabla.convertRowIndexToModel(fila), 0)).intValue();
+    }
 
-        if (fila == -1) {
-            vista.mostrarMensaje("Selecciona un agente.");
-            return;
-        }
-
-        if (!validarCampos()) {
-            return;
-        }
-
+    private void modificar() {
         try {
-            Agente a = obtenerDatos();
-            a.setIdAgente((int) vista.tabla.getValueAt(fila, 0));
-
-            modelo.actualizar(a);
-
-            vista.mostrarMensaje("Agente modificado correctamente.");
-            vista.limpiar();
+            int id = seleccionado();
+            Agente a = datos();
+            a.setIdAgente(id);
+            dao.actualizar(a);
             cargarAgentes();
-
-        } catch (SQLException e) {
-            vista.mostrarMensaje("No se pudo modificar: " + e.getMessage());
+            vista.limpiar();
+            vista.mostrarMensaje("Agente actualizado.");
+        } catch (IllegalArgumentException | SQLException e) {
+            vista.mostrarMensaje("No se pudo modificar el agente: " + e.getMessage());
         }
     }
 
     private void eliminar() {
-        int fila = vista.tabla.getSelectedRow();
-
-        if (fila == -1) {
-            vista.mostrarMensaje("Selecciona un agente.");
-            return;
-        }
-
-        if (!vista.confirmarEliminacion()) {
-            return;
-        }
-
         try {
-            int id = (int) vista.tabla.getValueAt(fila, 0);
-
-            modelo.eliminar(id);
-
-            vista.mostrarMensaje("Agente eliminado correctamente.");
-            vista.limpiar();
+            int id = seleccionado();
+            if (!vista.confirmarEliminacion()) return;
+            dao.eliminar(id);
             cargarAgentes();
-
+            vista.limpiar();
+            vista.mostrarMensaje("Agente eliminado.");
         } catch (SQLException e) {
-            vista.mostrarMensaje(
-                "No se pudo eliminar. Comprueba que ninguna póliza utilice este agente.\n"
-                + e.getMessage()
-            );
+            vista.mostrarMensaje("No se pudo eliminar el agente. Si tiene pólizas o usuario, está protegido por FK. " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            vista.mostrarMensaje(e.getMessage());
         }
     }
 
-    private boolean validarCampos() {
-        if (vista.getNombre().isEmpty() || vista.getIdDespacho().isEmpty()) {
-            vista.mostrarMensaje("Completa el nombre y el ID del despacho.");
-            return false;
-        }
-
-        if (!vista.getCorreo().isEmpty()
-                && !vista.getCorreo().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
-            vista.mostrarMensaje("Escribe un correo electrónico válido.");
-            return false;
-        }
-
-        try {
-            int idDespacho = Integer.parseInt(vista.getIdDespacho());
-
-            if (idDespacho <= 0) {
-                vista.mostrarMensaje("El ID del despacho debe ser positivo.");
-                return false;
-            }
-
-        } catch (NumberFormatException e) {
-            vista.mostrarMensaje("El ID del despacho debe ser un número entero.");
-            return false;
-        }
-
-        return true;
-    }
-
-    private Agente obtenerDatos() {
-        Agente a = new Agente();
-
-        a.setNombre(vista.getNombre());
-        a.setTelefono(
-            vista.getTelefono().isEmpty() ? null : vista.getTelefono()
-        );
-        a.setCorreo(
-            vista.getCorreo().isEmpty() ? null : vista.getCorreo()
-        );
-        a.setTipoAgente(vista.getTipo());
-        a.setIdDespacho(Integer.parseInt(vista.getIdDespacho()));
-
-        return a;
-    }
-
-    private void seleccionarAgente() {
+    private void seleccionar() {
         int fila = vista.tabla.getSelectedRow();
-
-        if (fila != -1) {
-            vista.txtNombre.setText(
-                vista.tabla.getValueAt(fila, 1).toString()
-            );
-
-            Object telefono = vista.tabla.getValueAt(fila, 2);
-            vista.txtTelefono.setText(
-                telefono == null ? "" : telefono.toString()
-            );
-
-            Object correo = vista.tabla.getValueAt(fila, 3);
-            vista.txtCorreo.setText(
-                correo == null ? "" : correo.toString()
-            );
-
-            vista.cmbTipo.setSelectedItem(
-                vista.tabla.getValueAt(fila, 4).toString()
-            );
-
-            vista.txtIdDespacho.setText(
-                vista.tabla.getValueAt(fila, 5).toString()
-            );
-        }
+        if (fila < 0) return;
+        int f = vista.tabla.convertRowIndexToModel(fila);
+        vista.txtNombre.setText(String.valueOf(vista.modeloTabla.getValueAt(f, 1)));
+        Object telefono = vista.modeloTabla.getValueAt(f, 2);
+        Object correo = vista.modeloTabla.getValueAt(f, 3);
+        vista.txtTelefono.setText(telefono == null ? "" : telefono.toString());
+        vista.txtCorreo.setText(correo == null ? "" : correo.toString());
+        vista.seleccionarDespacho(((Number) vista.modeloTabla.getValueAt(f, 4)).intValue());
     }
 }

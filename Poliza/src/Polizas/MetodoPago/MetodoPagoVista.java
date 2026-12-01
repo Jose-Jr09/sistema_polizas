@@ -1,74 +1,46 @@
-
 package Polizas.MetodoPago;
 
+import java.awt.*;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import java.awt.*;
 
 public class MetodoPagoVista extends JPanel {
-
-    JTextField txtNombre;
-
+    JTextField txtNombre = new JTextField(20);
     JTable tabla;
     DefaultTableModel modeloTabla;
-
-    JButton btnGuardar;
-    JButton btnModificar;
-    JButton btnEliminar;
-    JButton btnLimpiar;
+    JButton btnGuardar = new JButton("Guardar");
+    JButton btnModificar = new JButton("Modificar");
+    JButton btnEliminar = new JButton("Eliminar");
+    JButton btnLimpiar = new JButton("Limpiar");
+    JButton btnActualizar = new JButton("Recargar");
 
     public MetodoPagoVista() {
-
-        setLayout(new BorderLayout(10, 10));
-
-        JPanel formulario = new JPanel(new GridLayout(2, 2, 5, 5));
-
-        formulario.add(new JLabel("Nombre del método de pago:"));
-        txtNombre = new JTextField();
-        formulario.add(txtNombre);
-
-        btnGuardar = new JButton("Guardar");
-        btnModificar = new JButton("Modificar");
-        btnEliminar = new JButton("Eliminar");
-        btnLimpiar = new JButton("Limpiar");
-
-        JPanel botones = new JPanel();
-
-        botones.add(btnGuardar);
-        botones.add(btnModificar);
-        botones.add(btnEliminar);
-        botones.add(btnLimpiar);
-
-        modeloTabla = new DefaultTableModel(
-                new String[]{"ID", "Nombre"}, 0
-        );
-
+        super(new BorderLayout(6, 6));
+        JLabel titulo = new JLabel("Catálogo de métodos de pago");
+        titulo.setFont(new Font("Arial", Font.BOLD, 22));
+        titulo.setBorder(BorderFactory.createEmptyBorder(12, 16, 5, 16));
+        add(titulo, BorderLayout.NORTH);
+        JPanel form = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
+        form.add(new JLabel("Nombre del método:")); form.add(txtNombre);
+        form.add(btnGuardar); form.add(btnModificar); form.add(btnEliminar);
+        form.add(btnLimpiar); form.add(btnActualizar);
+        modeloTabla = new DefaultTableModel(new String[]{"ID", "Nombre"}, 0) {
+            @Override public boolean isCellEditable(int row, int col) { return false; }
+        };
         tabla = new JTable(modeloTabla);
-
-        add(formulario, BorderLayout.NORTH);
-        add(new JScrollPane(tabla), BorderLayout.CENTER);
-        add(botones, BorderLayout.SOUTH);
+        tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tabla.setAutoCreateRowSorter(true);
+        JPanel central = new JPanel(new BorderLayout(6, 6));
+        central.setBorder(BorderFactory.createEmptyBorder(8, 16, 16, 16));
+        central.add(form, BorderLayout.NORTH);
+        central.add(new JScrollPane(tabla), BorderLayout.CENTER);
+        add(central, BorderLayout.CENTER);
     }
-
-    public String getNombre() {
-        return txtNombre.getText().trim();
-    }
-
-    public void limpiar() {
-        txtNombre.setText("");
-        tabla.clearSelection();
-    }
-
-    public void mostrarMensaje(String mensaje) {
-        JOptionPane.showMessageDialog(this, mensaje);
-    }
-
-    public int confirmarEliminacion() {
-        return JOptionPane.showConfirmDialog(
-                this,
-                "¿Deseas eliminar este método de pago?",
-                "Confirmar eliminación",
-                JOptionPane.YES_NO_OPTION
-        );
+    public String getNombre() { return txtNombre.getText().trim(); }
+    public void limpiar() { txtNombre.setText(""); tabla.clearSelection(); }
+    public void mostrarMensaje(String m) { JOptionPane.showMessageDialog(this, m); }
+    public boolean confirmarEliminacion() {
+        return JOptionPane.showConfirmDialog(this, "¿Eliminar este método de pago?", "Confirmar",
+            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 }

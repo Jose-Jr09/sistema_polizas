@@ -54,13 +54,13 @@ public class PolizaServicio {
         }
     }
 
-    public void cancelar(int idPoliza) throws SQLException {
+    public void eliminar(int idPoliza) throws SQLException {
         if (idPoliza <= 0) throw new IllegalArgumentException("Selecciona una póliza válida.");
         try (Connection con = Conexion.conectar()) {
             con.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             con.setAutoCommit(false);
             try {
-                // Leer id vehículo; antes del UPDATE, bloquear su fila de control.
+                // Leer id vehículo; antes del DELETE, bloquear su fila de control.
                 int idVehiculo;
                 try (java.sql.PreparedStatement ps = con.prepareStatement(
                         "SELECT id_vehiculo FROM poliza WHERE id_poliza=?")) {
@@ -70,7 +70,7 @@ public class PolizaServicio {
                         idVehiculo = rs.getInt(1);
                     }
                 }
-                // El vehículo podría estar dado de baja y la cancelación debe seguir siendo posible.
+                // Se coordina con el bloqueo usado por RN-13 en registro/actualización.
                 try (java.sql.PreparedStatement ps = con.prepareStatement(
                         "SELECT id_vehiculo FROM vehiculo WHERE id_vehiculo=? FOR UPDATE")) {
                     ps.setInt(1, idVehiculo);
@@ -78,7 +78,7 @@ public class PolizaServicio {
                         if (!rs.next()) throw new IllegalArgumentException("No existe el vehículo relacionado.");
                     }
                 }
-                dao.cancelar(con, idPoliza);
+                dao.eliminar(con, idPoliza);
                 con.commit();
             } catch (SQLException | RuntimeException ex) {
                 try { con.rollback(); } catch (SQLException rollbackError) { ex.addSuppressed(rollbackError); }

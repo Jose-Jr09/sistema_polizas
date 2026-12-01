@@ -14,7 +14,7 @@ public class ClienteModelo {
         ArrayList<Cliente> lista = new ArrayList<>();
         String sql = "SELECT id_cliente, nombre, apellido_paterno, apellido_materno, "
                    + "numero_ine, telefono, email, activo "
-                   + "FROM cliente WHERE activo = 1 ORDER BY id_cliente";
+                   + "FROM cliente ORDER BY id_cliente";
 
         try (Connection con = obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql);
@@ -53,7 +53,7 @@ public class ClienteModelo {
     public boolean actualizar(Cliente c) throws SQLException {
         String sql = "UPDATE cliente SET nombre = ?, apellido_paterno = ?, "
                    + "apellido_materno = ?, numero_ine = ?, telefono = ?, email = ? "
-                   + "WHERE id_cliente = ? AND activo = 1";
+                   + "WHERE id_cliente = ?";
         try (Connection con = obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, c.getNombre());
@@ -66,12 +66,12 @@ public class ClienteModelo {
             // En MariaDB, un UPDATE sin cambios puede devolver 0 filas afectadas.
             // Ese caso no debe interpretarse como un cliente inexistente.
             int filas = ps.executeUpdate();
-            return filas > 0 || existeActivo(c.getIdCliente());
+            return filas > 0 || existe(c.getIdCliente());
         }
     }
 
-    private boolean existeActivo(int idCliente) throws SQLException {
-        String sql = "SELECT 1 FROM cliente WHERE id_cliente = ? AND activo = 1";
+    private boolean existe(int idCliente) throws SQLException {
+        String sql = "SELECT 1 FROM cliente WHERE id_cliente = ?";
         try (Connection con = obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, idCliente);
@@ -79,9 +79,9 @@ public class ClienteModelo {
         }
     }
 
-    /** Baja lógica: conserva pólizas e historial relacionados. */
+    /** Eliminación física: MariaDB RESTRICT la impide si existen referencias. */
     public boolean eliminar(int idCliente) throws SQLException {
-        String sql = "UPDATE cliente SET activo = 0 WHERE id_cliente = ? AND activo = 1";
+        String sql = "DELETE FROM cliente WHERE id_cliente = ?";
         try (Connection con = obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, idCliente);
@@ -97,3 +97,4 @@ public class ClienteModelo {
         return con;
     }
 }
+

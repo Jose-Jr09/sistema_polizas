@@ -13,12 +13,21 @@ public class PolizaControl {
     private final PolizaModelo dao = new PolizaModelo();
     private final PolizaServicio servicio = new PolizaServicio(dao);
     private List<Poliza> polizas = new ArrayList<>();
+    private boolean cargandoCatalogos;
 
     public PolizaControl(PolizaVista vista) {
         this.vista = vista;
+        vista.getComboDespacho().addActionListener(e -> {
+            if (!cargandoCatalogos) {
+                try { actualizarCoberturas(); }
+                catch (SQLException | IllegalStateException ex) {
+                    vista.mostrarError("No se pudieron actualizar las coberturas: " + ex.getMessage());
+                }
+            }
+        });
         vista.getBtnGuardar().addActionListener(e -> guardar());
         vista.getBtnModificar().addActionListener(e -> modificar());
-        vista.getBtnCancelar().addActionListener(e -> cancelar());
+        vista.getBtnEliminar().addActionListener(e -> eliminar());
         vista.getBtnLimpiar().addActionListener(e -> vista.limpiarCampos());
         vista.getBtnActualizar().addActionListener(e -> cargar());
         vista.getTablaPolizas().getSelectionModel().addListSelectionListener(e -> {
@@ -32,13 +41,23 @@ public class PolizaControl {
 
     private void cargar() {
         try {
-            // El usuario puede dar de alta catálogos desde otras pantallas; refrescamos siempre.
-            vista.cargarOpciones(dao.clientes(), dao.vehiculos(), dao.despachos(),
-                    dao.coberturas(), dao.agentes(), dao.administradores());
+            // Evita disparar consultas durante el repoblado del selector de despachos.
+            cargandoCatalogos = true;
+            try {
+                vista.cargarOpciones(dao.clientes(), dao.vehiculos(), dao.despachos(),
+                        java.util.Collections.emptyList(), dao.agentes(), dao.administradores());
+            } finally {
+                cargandoCatalogos = false;
+            }
+            actualizarCoberturas();
             cargarPolizas();
         } catch (SQLException | IllegalStateException ex) {
             vista.mostrarError("No se pudieron cargar catálogos y pólizas: " + ex.getMessage());
         }
+    }
+
+    private void actualizarCoberturas() throws SQLException {
+        vista.cargarCoberturas(dao.coberturasPorDespacho(vista.getIdDespachoSeleccionado()));
     }
 
     private void cargarPolizas() throws SQLException {
@@ -87,14 +106,15 @@ public class PolizaControl {
             vista.mostrarError(mensaje(ex));
         }
     }
-    private void cancelar() {
+    private void eliminar() {
         try {
             Poliza p = seleccionado();
             if (JOptionPane.showConfirmDialog(vista,
-                    "¿Cancelar la póliza " + p.getNumeroPoliza() + "? Se conservará su historial.",
-                    "Confirmar cancelación", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
-            servicio.cancelar(p.getIdPoliza());
-            vista.mostrarMensaje("Póliza cancelada sin eliminar su historial.");
+                    "¿Eliminar DEFINITIVAMENTE la póliza " + p.getNumeroPoliza() + "?"
+                    + "\nSi ya tiene pagos, MariaDB impedirá eliminarla.",
+                    "Confirmar eliminación", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) return;
+            servicio.eliminar(p.getIdPoliza());
+            vista.mostrarMensaje("Póliza eliminada físicamente de MariaDB.");
             vista.limpiarCampos();
             cargar();
         } catch (SQLException | IllegalStateException | IllegalArgumentException ex) {
@@ -106,8 +126,10 @@ public class PolizaControl {
             SQLException x = (SQLException) e;
             if (x.getErrorCode() == 1062) return "Ya existe una póliza con ese número.";
             if (x.getErrorCode() == 1452) return "Una de las referencias no existe en MariaDB; revisa los catálogos.";
+            if (x.getErrorCode() == 1451) return "No se puede eliminar la póliza: tiene pagos asociados.";
             return "Error SQL: " + x.getMessage();
         }
         return e.getMessage();
     }
 }
+

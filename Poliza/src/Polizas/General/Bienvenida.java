@@ -29,6 +29,9 @@ import Polizas.Despacho.DespachoVista;
 import Polizas.Agente.AgenteControl;
 import Polizas.Agente.AgenteVista;
 
+import Polizas.Administrador.AdministradorControl;
+import Polizas.Administrador.AdministradorVista;
+
 import Polizas.Cobertura.CoberturaControl;
 import Polizas.Cobertura.CoberturaVista;
 
@@ -110,6 +113,11 @@ public class Bienvenida extends JFrame {
         AgenteVista vistaAgentes = new AgenteVista();
         new AgenteControl(vistaAgentes);
         panelContenido.add(vistaAgentes, "agentes");
+        
+         AdministradorVista vistaAdministrador = new AdministradorVista();
+        new AdministradorControl(vistaAdministrador);
+        panelContenido.add(vistaAdministrador, "Administrador");
+        
 
         // Catálogo de coberturas
         CoberturaVista vistaCoberturas = new CoberturaVista();
@@ -162,8 +170,9 @@ public class Bienvenida extends JFrame {
         menuCatalogos.addSeparator();
         menuCatalogos.add(crearOpcion("Aseguradoras", "aseguradoras"));
         menuCatalogos.add(crearOpcion("Despachos", "despachos"));
-        menuCatalogos.add(crearOpcion("Agentes", "agentes"));
+        menuCatalogos.add(crearOpcion("Agentes de venta", "agentes"));
         menuCatalogos.addSeparator();
+        menuCatalogos.add(crearOpcion("Administradores", "Administrador"));
         menuCatalogos.add(crearOpcion("Coberturas", "coberturas"));
         menuCatalogos.add(crearOpcion("Métodos de pago", "metodos"));
 

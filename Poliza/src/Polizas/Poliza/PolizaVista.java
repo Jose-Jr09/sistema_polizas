@@ -39,7 +39,7 @@ public class PolizaVista extends JPanel {
 
     private final JButton btnGuardar = new JButton("Guardar");
     private final JButton btnModificar = new JButton("Modificar");
-    private final JButton btnCancelar = new JButton("Cancelar póliza");
+    private final JButton btnEliminar = new JButton("Eliminar póliza");
     private final JButton btnLimpiar = new JButton("Limpiar");
     private final JButton btnActualizar = new JButton("Actualizar listas");
     private final DefaultTableModel tablaDatos = new DefaultTableModel(
@@ -73,7 +73,7 @@ public class PolizaVista extends JPanel {
         JPanel botones = new JPanel(new FlowLayout(FlowLayout.CENTER, 7, 7));
         botones.add(btnGuardar);
         botones.add(btnModificar);
-        botones.add(btnCancelar);
+        botones.add(btnEliminar);
         botones.add(btnLimpiar);
         botones.add(btnActualizar);
 
@@ -84,7 +84,7 @@ public class PolizaVista extends JPanel {
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.setAutoCreateRowSorter(true);
         JScrollPane scroll = new JScrollPane(tabla);
-        scroll.setBorder(BorderFactory.createTitledBorder("Pólizas registradas (selecciona una para modificar o cancelar)"));
+        scroll.setBorder(BorderFactory.createTitledBorder("Pólizas registradas (selecciona una para modificar o eliminar)"));
         JSplitPane divisor = new JSplitPane(JSplitPane.VERTICAL_SPLIT, superior, scroll);
         divisor.setResizeWeight(0.55);
         divisor.setDividerLocation(360);
@@ -121,6 +121,21 @@ public class PolizaVista extends JPanel {
         poblar(cmbAgente, agentes);
         poblar(cmbAdmin, administradores);
     }
+
+    /** Actualiza únicamente la lista de coberturas sin alterar el resto del formulario. */
+    public void cargarCoberturas(List<PolizaModelo.Opcion> datos) {
+        int idAnterior = obtenerId(cmbCobertura);
+        poblar(cmbCobertura, datos);
+        for (int i = 0; i < cmbCobertura.getItemCount(); i++) {
+            if (cmbCobertura.getItemAt(i).getId() == idAnterior) {
+                cmbCobertura.setSelectedIndex(i);
+                break;
+            }
+        }
+    }
+
+    public JComboBox<PolizaModelo.Opcion> getComboDespacho() { return cmbDespacho; }
+    public int getIdDespachoSeleccionado() { return obtenerId(cmbDespacho); }
 
     private void poblar(JComboBox<PolizaModelo.Opcion> combo, List<PolizaModelo.Opcion> datos) {
         combo.removeAllItems();
@@ -195,7 +210,7 @@ public class PolizaVista extends JPanel {
     public JTable getTablaPolizas() { return tabla; }
     public JButton getBtnGuardar() { return btnGuardar; }
     public JButton getBtnModificar() { return btnModificar; }
-    public JButton getBtnCancelar() { return btnCancelar; }
+    public JButton getBtnEliminar() { return btnEliminar; }
     public JButton getBtnLimpiar() { return btnLimpiar; }
     public JButton getBtnActualizar() { return btnActualizar; }
     public void mostrarMensaje(String mensaje) { JOptionPane.showMessageDialog(this, mensaje); }

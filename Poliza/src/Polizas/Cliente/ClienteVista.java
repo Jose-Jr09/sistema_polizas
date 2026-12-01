@@ -23,7 +23,7 @@ public class ClienteVista extends JPanel {
 
     private final JButton btnGuardar = new JButton("Guardar");
     private final JButton btnModificar = new JButton("Modificar");
-    private final JButton btnEliminar = new JButton("Dar de baja");
+    private final JButton btnEliminar = new JButton("Eliminar");
     private final JButton btnLimpiar = new JButton("Limpiar");
 
     private final DefaultTableModel modeloTabla = new DefaultTableModel(
@@ -57,7 +57,7 @@ public class ClienteVista extends JPanel {
 
         tablaClientes.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         JScrollPane scroll = new JScrollPane(tablaClientes);
-        scroll.setBorder(BorderFactory.createTitledBorder("Clientes activos"));
+        scroll.setBorder(BorderFactory.createTitledBorder("Clientes registrados"));
         add(scroll, BorderLayout.SOUTH);
         setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
     }

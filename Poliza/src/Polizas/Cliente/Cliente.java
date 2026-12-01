@@ -1,6 +1,6 @@
 package Polizas.Cliente;
 
-/** Entidad del dominio, alineada con la tabla cliente de MariaDB. */
+
 public class Cliente {
     private int idCliente;
     private String nombre;

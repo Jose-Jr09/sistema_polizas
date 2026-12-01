@@ -83,11 +83,12 @@ public class PolizaModelo {
         }
     }
 
-    public void cancelar(Connection con, int id) throws SQLException {
+    /** DELETE físico; los pagos relacionados bloquearán la operación mediante FK. */
+    public void eliminar(Connection con, int id) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(
-                "UPDATE poliza SET estatus='CANCELADA' WHERE id_poliza=? AND estatus <> 'CANCELADA'")) {
+                "DELETE FROM poliza WHERE id_poliza=?")) {
             ps.setInt(1, id);
-            if (ps.executeUpdate() != 1) throw new SQLException("No fue posible cancelar la póliza.");
+            if (ps.executeUpdate() != 1) throw new SQLException("La póliza no existe o ya se eliminó.");
         }
     }
 
@@ -138,10 +139,15 @@ public class PolizaModelo {
                 p.getIdAgente(), p.getIdDespacho(), "El agente no pertenece al despacho.");
         exigirExiste(con, "SELECT 1 FROM administrador WHERE id_admin=? AND id_despacho=?",
                 p.getIdAdmin(), p.getIdDespacho(), "El administrador no pertenece al despacho.");
-        exigirExiste(con, "SELECT 1 FROM cobertura c JOIN despacho_compania dc "
-                + "ON dc.id_compania=c.id_compania AND dc.id_despacho=? AND dc.activo=1 "
-                + "WHERE c.id_cobertura=? AND c.vigente=1", p.getIdDespacho(), p.getIdCobertura(),
-                "El paquete no está vigente o la compañía no está autorizada para este despacho.");
+        // Separar la causa exacta del rechazo: paquete o autorización comercial.
+        exigirExiste(con, "SELECT 1 FROM cobertura WHERE id_cobertura=? AND vigente=1",
+                p.getIdCobertura(), "La cobertura seleccionada no existe o no está vigente.");
+        exigirExiste(con, "SELECT 1 FROM despacho_compania dc "
+                + "JOIN cobertura c ON c.id_compania=dc.id_compania "
+                + "WHERE dc.id_despacho=? AND c.id_cobertura=? AND dc.activo=1",
+                p.getIdDespacho(), p.getIdCobertura(),
+                "El despacho no está autorizado para distribuir la aseguradora de esta cobertura. "
+                + "Revisa despacho_compania.");
     }
 
     private void exigirExiste(Connection con, String sql, int id, String mensaje) throws SQLException {
@@ -182,6 +188,29 @@ public class PolizaModelo {
                 + "FROM cobertura c JOIN compania_aseguradora a ON a.id_compania=c.id_compania "
                 + "WHERE c.vigente=1 ORDER BY a.nombre, c.nombre_paquete");
     }
+    /** Solo muestra paquetes vigentes de compañías autorizadas para el despacho elegido. */
+    public List<Opcion> coberturasPorDespacho(int idDespacho) throws SQLException {
+        List<Opcion> lista = new ArrayList<>();
+        if (idDespacho <= 0) return lista;
+        String sql = "SELECT c.id_cobertura AS id, "
+                + "CONCAT(a.nombre,' · ',c.nombre_paquete,' v',c.version) AS texto "
+                + "FROM cobertura c "
+                + "JOIN compania_aseguradora a ON a.id_compania=c.id_compania "
+                + "JOIN despacho_compania dc ON dc.id_compania=c.id_compania "
+                + "WHERE dc.id_despacho=? AND dc.activo=1 AND c.vigente=1 "
+                + "ORDER BY a.nombre, c.nombre_paquete, c.version";
+        try (Connection con = Conexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, idDespacho);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(new Opcion(rs.getInt("id"), rs.getString("texto")));
+                }
+            }
+        }
+        return lista;
+    }
+
     public List<Opcion> agentes() throws SQLException {
         return opciones("SELECT id_agente AS id, CONCAT(nombre,' (despacho ',id_despacho,')') AS texto "
                 + "FROM agente_venta ORDER BY nombre");
